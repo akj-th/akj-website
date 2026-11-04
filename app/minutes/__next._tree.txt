@@ -1,2 +1,2 @@
-:HL["/akj-website/app/_next/static/chunks/1ypzip9c6_zfm.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"minutes","param":null,"prefetchHints":4192,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}}}},"staleTime":300,"buildId":"toszmEAGhIUQclnK8pED7"}
+:HL["/akj-website/app/_next/static/chunks/10t-lsccxyzci.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"minutes","param":null,"prefetchHints":4192,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}}}},"staleTime":300,"buildId":"udt22C9GgG1xMj5NGmXgh"}

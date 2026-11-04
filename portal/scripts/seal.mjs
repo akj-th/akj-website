@@ -44,22 +44,33 @@ const ivKey = crypto.createHash("sha256").update("akj-doc-iv").update(docsKey).d
 // 분류는 손으로 목록을 만들지 않고 위치와 tags 로 정한다. 새 문서는 규칙에 맞는 곳에 두면 저절로 들어온다.
 //   위키: 프로젝트 노트 → 프로젝트 / 하위 작업 페이지 → tags 로 분류
 //   로컬 프로젝트 폴더: 폴더로 분류 (아래 LOCAL_RULES)
-export const GROUPS = ["프로젝트", "요강·지침", "현장", "조사·사례", "설계", "회의", "기타"];
+// 위계(tier)는 세 단계다.
+//   핵심   — 먼저 볼 문서. 위키 frontmatter `portal: 핵심` + `portal_order: n` (프로젝트 노트는 기본 핵심)
+//   스터디 — 정리된 분석. 위키 작업 페이지 기본값, 로컬 조사 리포트
+//   원자료 — 요강 원문·리서치 노트·전사·스캔. 목록에서 접혀 있다
+//   숨김   — 포털에 안 올린다(옛 작성본 등). `portal: 숨김` 또는 LOCAL_RULES
+// 목록 한 줄 설명은 frontmatter `summary:` > docs.config.json overrides > 문서 첫 문단
+export const GROUPS = ["프로젝트", "요강·지침", "대지·현장", "사람·맥락", "심사위원", "사례", "설계", "회의", "기타"];
+export const TIERS = ["핵심", "스터디", "원자료"];
 const TAG_RULES = [
+  [/요약/, "프로젝트"],
   [/체크리스트|요강|지침/, "요강·지침"],
-  [/답사|현장/, "현장"],
-  [/사례|조사|리서치|스터디/, "조사·사례"],
+  [/심사위원/, "심사위원"],
+  [/사례/, "사례"],
+  [/대지|답사|현장/, "대지·현장"],
+  [/맥락|리서치/, "사람·맥락"],
   [/설계|아이디어|컨셉|면적표/, "설계"],
   [/회의/, "회의"],
 ];
 const LOCAL_RULES = [
-  [/^_PROJECT\.md$/, "프로젝트"],
-  [/^00 ADMIN\/00 RFP·제공자료\/.+\.(pdf|docx|md)$/i, "요강·지침"],
-  [/^01 DATA\/01 SITE\/[^/]+\.(md|pdf|png|jpe?g)$/i, "현장"], // 사진 폴더(하위 폴더)는 빼고 위치도 등 맨 위 파일만
-  [/^01 DATA\/03 RESEARCH\/.+\.(md|pdf)$/i, "조사·사례"],
-  [/^01 DATA\/04 PAMPHLET\/.+\.(md|pdf)$/i, "현장"],
-  [/^01 DATA\/05 RFP TEXT\/.+\.md$/i, "요강·지침"],
-  [/^02 DESIGN\/.+\.md$/i, "설계"],
+  [/^_PROJECT\.md$/, "프로젝트", "숨김"], // 11-02 작성본 — 프로젝트 노트·체크리스트가 대신한다
+  [/^00 ADMIN\/00 RFP·제공자료\/.+\.(pdf|docx|md)$/i, "요강·지침", "원자료"],
+  [/^01 DATA\/01 SITE\/[^/]+\.(md|pdf|png|jpe?g)$/i, "대지·현장", "원자료"], // 사진 폴더(하위 폴더)는 빼고 위치도 등 맨 위 파일만
+  [/^01 DATA\/03 RESEARCH\/reports\/.+\.md$/i, "사람·맥락", "스터디"],
+  [/^01 DATA\/03 RESEARCH\/.+\.(md|pdf)$/i, "사람·맥락", "원자료"],
+  [/^01 DATA\/04 PAMPHLET\/.+\.(md|pdf)$/i, "대지·현장", "원자료"],
+  [/^01 DATA\/05 RFP TEXT\/.+\.md$/i, "요강·지침", "원자료"],
+  [/^02 DESIGN\/.+\.md$/i, "설계", "스터디"],
 ];
 const KIND = { md: "md", pdf: "pdf", png: "img", jpg: "img", jpeg: "img", docx: "file", xlsx: "file", hwp: "file" };
 const MAX = 15 * 1024 * 1024;
@@ -77,42 +88,68 @@ function walk(root, rel = "") {
 function frontmatter(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!m) return {};
+  const field = (k) => new RegExp(`^${k}:\\s*(.*)$`, "m").exec(m[1])?.[1].trim().replace(/^"(.*)"$/, "$1") || undefined;
   const tags = /^tags:\s*\[(.*)\]/m.exec(m[1])?.[1] ?? "";
-  return { tags: tags.split(",").map((t) => t.trim()).filter(Boolean) };
+  return {
+    tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+    portal: field("portal"),
+    order: field("portal_order") ? Number(field("portal_order")) : undefined,
+    summary: field("summary"),
+    status: field("status"),
+  };
 }
 
-const titleOf = (text, file) => /^#\s+(.+)$/m.exec(text.replace(/^---[\s\S]*?\n---/, ""))?.[1].trim() ?? path.basename(file).replace(/\.[^.]+$/, "");
-// 같은 분류 안 순서: 위키 작업 페이지 → 로컬 md → 원본 파일, 그다음 제목순
+const stripFm = (text) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+const titleOf = (text, file) => /^#\s+(.+)$/m.exec(stripFm(text))?.[1].trim() ?? path.basename(file).replace(/\.[^.]+$/, "");
+
+/** summary 가 없을 때 — 제목 다음 첫 콜아웃 본문이나 첫 문단에서 한 줄 */
+function firstLine(text) {
+  for (const raw of stripFm(text).split(/\r?\n/)) {
+    const l = raw.replace(/^>\s*/, "").trim();
+    if (!l || /^(#|\[!|```|\||---|- \[|!\[)/.test(l)) continue;
+    const plain = l.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b ?? a).replace(/[*_`=]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+    if (plain.length < 12) continue;
+    return plain.length > 110 ? `${plain.slice(0, 108)}…` : plain;
+  }
+  return undefined;
+}
+
+// 같은 분류 안 순서: portal_order → 위키 작업 페이지 → 로컬 md → 원본 파일 → 제목순
 const ORDER = (d) => (d.path.startsWith("위키") ? 0 : d.kind === "md" ? 1 : 2);
 
-// 목록 제목: docs.config.json 의 titles > (파일명에 한글이 없으면) 문서 첫 # 제목 > 파일명
+// 제목: overrides.title > (파일명에 한글이 없으면) 문서 첫 # 제목 > 파일명
 function collect(cfg) {
   const items = [];
-  const add = (abs, where, rel, group, key = rel) => {
+  const ov = cfg.overrides ?? {};
+  const add = (abs, where, rel, group, tier, key = rel) => {
     const stat = fs.statSync(abs);
     const ext = path.extname(abs).slice(1).toLowerCase();
     if (!KIND[ext] || stat.size > MAX) return;
     const buf = fs.readFileSync(abs);
-    let g = group;
+    const o = ov[key] ?? {};
     const base = path.basename(abs).replace(/\.[^.]+$/, "");
-    let title = cfg.titles?.[key] ?? base;
+    const meta = { title: o.title ?? base, group: o.group ?? group, tier: o.tier ?? tier, summary: o.summary, order: o.order, status: undefined };
     if (ext === "md") {
       const text = buf.toString("utf8");
-      if (!cfg.titles?.[key] && !/[가-힣]/.test(base)) title = titleOf(text, abs);
-      if (!g) {
-        const tags = frontmatter(text).tags.join(" ");
-        g = TAG_RULES.find(([re]) => re.test(tags))?.[1] ?? "기타";
-      }
+      const fm = frontmatter(text);
+      if (!o.title && !/[가-힣]/.test(base)) meta.title = titleOf(text, abs);
+      if (!meta.group) meta.group = TAG_RULES.find(([re]) => re.test(fm.tags?.join(" ") ?? ""))?.[1] ?? "기타";
+      meta.tier = o.tier ?? fm.portal ?? meta.tier;
+      meta.order = o.order ?? fm.order;
+      meta.summary = o.summary ?? fm.summary ?? firstLine(text);
+      meta.status = fm.status;
     }
-    items.push({ buf, meta: { title, group: g ?? "기타", kind: KIND[ext], path: `${where}/${rel}`, alias: path.basename(abs).replace(/\.[^.]+$/, ""), updated: stat.mtime.toISOString().slice(0, 10), size: stat.size } });
+    if (meta.tier === "숨김") return;
+    if (!TIERS.includes(meta.tier)) meta.tier = "스터디";
+    items.push({ buf, meta: { ...meta, group: meta.group ?? "기타", kind: KIND[ext], path: `${where}/${rel}`, alias: base, updated: stat.mtime.toISOString().slice(0, 10), size: stat.size } });
   };
-  if (cfg.note) add(cfg.note, "위키", path.basename(cfg.note), "프로젝트", "note");
-  if (cfg.vault) for (const f of fs.readdirSync(cfg.vault)) if (f.endsWith(".md")) add(path.join(cfg.vault, f), "위키", `${path.basename(cfg.vault)}/${f}`, null, f);
+  if (cfg.note) add(cfg.note, "위키", path.basename(cfg.note), "프로젝트", "핵심", "note");
+  if (cfg.vault) for (const f of fs.readdirSync(cfg.vault)) if (f.endsWith(".md")) add(path.join(cfg.vault, f), "위키", `${path.basename(cfg.vault)}/${f}`, null, "스터디", f);
   if (cfg.local)
     for (const rel of walk(cfg.local)) {
       if (cfg.exclude?.includes(rel)) continue;
-      const g = LOCAL_RULES.find(([re]) => re.test(rel))?.[1];
-      if (g) add(path.join(cfg.local, rel), "프로젝트 폴더", rel, g);
+      const rule = LOCAL_RULES.find(([re]) => re.test(rel));
+      if (rule) add(path.join(cfg.local, rel), "프로젝트 폴더", rel, rule[1], rule[2]);
     }
   return items;
 }
@@ -140,7 +177,15 @@ for (const [codeNo, cfg] of Object.entries(docsCfg)) {
       if (!fs.existsSync(dst)) fs.writeFileSync(dst, file);
       return { id: name.slice(0, 12), file: name, ...meta };
     })
-    .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || ORDER(a) - ORDER(b) || a.title.localeCompare(b.title, "ko"));
+    .sort(
+      (a, b) =>
+        TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) ||
+        (a.tier === "핵심" ? (a.order ?? 99) - (b.order ?? 99) : 0) ||
+        GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) ||
+        (a.order ?? 99) - (b.order ?? 99) ||
+        ORDER(a) - ORDER(b) ||
+        a.title.localeCompare(b.title, "ko"),
+    );
 }
 for (const f of fs.readdirSync(docsOut)) if (f.endsWith(".bin") && !keep.has(f)) fs.rmSync(path.join(docsOut, f));
 data.docsKey = docsKey.toString("base64");
@@ -165,6 +210,9 @@ fs.writeFileSync(out, `${JSON.stringify(sealed)}\n`);
 const nDocs = Object.values(data.docs).reduce((t, l) => t + l.length, 0);
 console.log(`잠금 → ${path.relative(process.cwd(), out)} (프로젝트 ${sealed.codes.join(", ")}) · 문서 ${nDocs}개 → public/sealed/`);
 for (const [c, list] of Object.entries(data.docs)) {
-  const by = Object.groupBy(list, (d) => d.group);
-  console.log(`  ${c}: ${GROUPS.filter((g) => by[g]).map((g) => `${g} ${by[g].length}`).join(" · ")}`);
+  for (const t of TIERS) {
+    const tl = list.filter((d) => d.tier === t);
+    const by = Object.groupBy(tl, (d) => d.group);
+    console.log(`  ${c} ${t} ${tl.length}: ${GROUPS.filter((g) => by[g]).map((g) => `${g} ${by[g].length}`).join(" · ")}`);
+  }
 }

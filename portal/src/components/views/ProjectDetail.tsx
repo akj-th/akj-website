@@ -151,6 +151,8 @@ export default function ProjectDetail({ p }: { p: Project }) {
   const schedule = usePrivate((s) => s.data?.schedules[p.code]);
   const library = usePrivate((s) => s.data?.docs?.[p.code]);
   const docsKey = usePrivate((s) => s.data?.docsKey);
+  const [docSel, setDocSel] = useState<string | undefined>();
+  const openDoc = (id: string) => (setDocSel(id), setTab("library"));
   const taskDone = useTaskDone((s) => s.done);
   const projectEvents = [...EVENTS, ...privEvents].filter((e) => e.project === p.code);
   const events = projectEvents.filter((e) => e.date.slice(0, 10) >= today);
@@ -308,6 +310,33 @@ export default function ProjectDetail({ p }: { p: Project }) {
             </Card>
           </div>
           <div className="flex flex-col gap-5">
+            {!!library?.length && (
+              <Card>
+                <CardHeader
+                  title="먼저 볼 문서"
+                  action={
+                    <button type="button" onClick={() => setTab("library")} className="text-xs text-mute hover:text-ink">
+                      문서 {library.length}개
+                    </button>
+                  }
+                />
+                <ol className="divide-y divide-line">
+                  {library
+                    .filter((d) => d.tier === "핵심")
+                    .map((d, i) => (
+                      <li key={d.id}>
+                        <button type="button" onClick={() => openDoc(d.id)} className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-surface">
+                          <span className="w-4 shrink-0 text-sm font-semibold tabular-nums">{i + 1}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium">{d.title}</span>
+                            {d.summary && <span className="mt-0.5 line-clamp-2 block text-xs text-mute">{d.summary}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                </ol>
+              </Card>
+            )}
             <Card>
               <CardHeader title="정보" />
               <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2.5 px-4 py-4 text-sm">
@@ -362,7 +391,7 @@ export default function ProjectDetail({ p }: { p: Project }) {
 
       {tab === "schedule" && schedule && <ProjectSchedule s={schedule} events={projectEvents} today={today} />}
 
-      {tab === "library" && library && docsKey && <ProjectDocs docs={library} docsKey={docsKey} />}
+      {tab === "library" && library && docsKey && <ProjectDocs docs={library} docsKey={docsKey} selected={docSel} onSelect={setDocSel} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-2">

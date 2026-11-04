@@ -50,8 +50,15 @@ export interface DocMeta {
   id: string;
   file: string;
   title: string;
-  /** 프로젝트·요강·지침·현장·조사·사례·설계·회의·기타 — 위치와 tags 로 정해진다 (scripts/seal.mjs) */
+  /** 주제 — 위치와 tags 로 정해진다 (scripts/seal.mjs GROUPS) */
   group: string;
+  /** 핵심(먼저 볼 문서) · 스터디 · 원자료 */
+  tier: "핵심" | "스터디" | "원자료";
+  /** 목록에 보이는 한 줄 설명 */
+  summary?: string;
+  /** 위키 frontmatter status — 초안·진행·확정 */
+  status?: string;
+  order?: number;
   kind: "md" | "pdf" | "img" | "file";
   /** "위키/…" 또는 "프로젝트 폴더/…" */
   path: string;
