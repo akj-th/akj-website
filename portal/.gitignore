@@ -13,6 +13,9 @@
 *.pem
 npm-debug.log*
 
+# 실제 프로젝트 평문·접속 코드 — 커밋하지 않는다. npm run seal 로 잠근 src/data/sealed.json 만 커밋
+/private/
+
 # env files — 키는 커밋하지 않는다. 예시만 커밋
 .env*
 !.env.example

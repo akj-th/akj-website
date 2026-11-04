@@ -13,6 +13,7 @@ import { MINUTES } from "@/data/minutes";
 import { ME, PEOPLE, person } from "@/data/people";
 import { PROJECTS } from "@/data/projects";
 import { daysBetween, fmtDay } from "@/lib/format";
+import { usePrivateProjects } from "@/lib/private";
 import { useDemo, useToast } from "@/lib/store";
 import { Avatar } from "./ui";
 
@@ -68,6 +69,7 @@ function SearchBox() {
   const box = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const contracts = useDemo((s) => s.contracts);
+  const priv = usePrivateProjects();
   useOutside(box, () => setOpen(false));
 
   useEffect(() => {
@@ -87,13 +89,13 @@ function SearchBox() {
     if (!s) return [];
     const has = (...xs: (string | undefined)[]) => xs.some((x) => x?.toLowerCase().includes(s));
     return [
-      ...PROJECTS.filter((p) => has(p.code, p.name, p.client)).map((p) => ({ href: `/projects/${p.code}`, kind: "프로젝트", label: `${p.code} ${p.name}`, sub: p.client })),
+      ...[...priv, ...PROJECTS].filter((p) => has(p.code, p.name, p.client)).map((p) => ({ href: `/projects/${p.code}`, kind: "프로젝트", label: `${p.code} ${p.name}`, sub: p.client })),
       ...PEOPLE.filter((p) => has(p.name, p.title, p.team)).map((p) => ({ href: `/people?id=${p.id}`, kind: "사람", label: p.name, sub: `${p.team} · ${p.title}` })),
       ...MAILS.filter((m) => has(m.subject, m.from.name)).map((m) => ({ href: `/mail?id=${m.id}`, kind: "메일", label: m.subject, sub: m.from.name })),
       ...MINUTES.filter((m) => has(m.title, m.project)).map((m) => ({ href: `/minutes?id=${m.id}`, kind: "회의록", label: m.title, sub: fmtDay(m.date) })),
       ...contracts.filter((c) => has(c.title, c.counterparty)).map((c) => ({ href: `/contracts?id=${c.id}`, kind: "계약", label: c.title, sub: c.counterparty })),
     ].slice(0, 9);
-  }, [q, contracts]);
+  }, [q, contracts, priv]);
 
   const go = (h: Hit) => {
     setOpen(false);
@@ -223,7 +225,7 @@ export default function Topbar() {
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-paper/95 px-6 backdrop-blur">
       <SearchBox />
       <div className="ml-auto flex items-center gap-2">
-        <span className="hidden border border-dashed border-stone px-2 py-1 text-[11px] text-mute lg:inline" title="실제 데이터가 아니다. 저장은 이 브라우저에만 된다.">
+        <span className="hidden border border-dashed border-stone px-2 py-1 text-[11px] text-mute lg:inline" title="'실제' 표시가 없는 데이터는 지어낸 것이다. 저장은 이 브라우저에만 된다.">
           데모 데이터 · 기준일 {fmtDay(DEMO_TODAY)}
         </span>
         <Menu

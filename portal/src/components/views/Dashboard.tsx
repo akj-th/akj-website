@@ -10,8 +10,10 @@ import { ME, person } from "@/data/people";
 import { PROJECTS } from "@/data/projects";
 import { EVENTS } from "@/data/schedule";
 import { workedMinutes } from "@/data/attendance";
-import { daysBetween, fmtDay, fmtTime, fmtWhen, hm, wonShort } from "@/lib/format";
+import { daysBetween, fmtDay, fmtTime, fmtWhen, hm, todayISO, wonShort } from "@/lib/format";
+import { isTaskDone, usePrivate, usePrivateEvents, usePrivateProjects, useTaskDone } from "@/lib/private";
 import { Dday, StageBar } from "@/lib/project-ui";
+import { TaskRow } from "./ProjectSchedule";
 import { useDemo, useToast } from "@/lib/store";
 import { useNowHM } from "@/lib/useNow";
 import { Avatar, Badge, Button, Card, CardHeader, Empty, ProjectChip, Stat } from "@/components/ui";
@@ -59,14 +61,29 @@ export default function Dashboard() {
   const approve = useDemo((s) => s.approve);
   const toast = useToast((s) => s.push);
 
-  const active = PROJECTS.filter((p) => p.status === "진행").sort((a, b) => a.due.localeCompare(b.due));
+  const priv = usePrivateProjects();
+  const privEvents = usePrivateEvents();
+  const schedules = usePrivate((s) => s.data?.schedules);
+  const taskDone = useTaskDone((s) => s.done);
+  const today = todayISO();
+
+  // 실제 프로젝트를 앞에 — D-day·일정은 실제 오늘 기준, 데모는 데모 기준일
+  const active = [...priv.filter((p) => p.status === "진행"), ...PROJECTS.filter((p) => p.status === "진행").sort((a, b) => a.due.localeCompare(b.due))];
   const myQueue = approvals.filter((a) => a.status === "진행" && currentApprover(a) === ME);
   const unread = MAILS.filter((m) => !mailRead[m.id]);
   const deadlines = EVENTS.filter((e) => e.kind === "deadline" && daysBetween(DEMO_TODAY, e.date) >= 0 && daysBetween(DEMO_TODAY, e.date) <= 7);
   const myActions = MINUTES.flatMap((m) => m.actions.map((a) => ({ ...a, project: m.project, meeting: m.title })))
     .filter((a) => a.owner === ME)
     .sort((a, b) => Number(!!done[a.id]) - Number(!!done[b.id]) || a.due.localeCompare(b.due));
-  const upcoming = EVENTS.filter((e) => e.date.slice(0, 10) >= DEMO_TODAY).slice(0, 6);
+  const upcoming = [
+    ...privEvents.filter((e) => e.date.slice(0, 10) >= today),
+    ...EVENTS.filter((e) => e.date.slice(0, 10) >= DEMO_TODAY),
+  ].slice(0, 8);
+  // 실제 프로젝트의 7일 안 할 일 (지난 것 포함, 끝난 것 제외)
+  const week = Object.entries(schedules ?? {})
+    .flatMap(([code, s]) => s.tasks.map((t) => ({ ...t, code })))
+    .filter((t) => !isTaskDone(t, taskDone) && daysBetween(today, t.due) <= 7)
+    .sort((a, b) => a.due.localeCompare(b.due));
 
   return (
     <div className="flex flex-col gap-6">
@@ -81,7 +98,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="진행 중 프로젝트" value={active.length} sub={`전체 ${PROJECTS.length}건`} href="/projects" />
+        <Stat label="진행 중 프로젝트" value={active.length} sub={`전체 ${priv.length + PROJECTS.length}건`} href="/projects" />
         <Stat label="내가 결재할 문서" value={myQueue.length} sub={myQueue.length ? "확인 필요" : "모두 처리"} href="/approvals" />
         <Stat label="7일 안 마감" value={deadlines.length} sub={deadlines[0] ? `가장 빠른 것 ${fmtDay(deadlines[0].date)}` : "없음"} />
         <Stat label="읽지 않은 메일" value={unread.length} sub="받은 메일함" href="/mail" />
@@ -115,9 +132,9 @@ export default function Dashboard() {
                       <StageBar p={p} />
                     </span>
                     <span className="text-right">
-                      <Dday date={p.due} today={DEMO_TODAY} />
+                      <Dday date={p.due} today={p.real ? today : DEMO_TODAY} />
                     </span>
-                    <Avatar id={p.pm} size={26} />
+                    <Avatar id={p.pm} name={p.pm} size={26} />
                   </Link>
                 </li>
               ))}
@@ -153,6 +170,20 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-col gap-6">
+          {schedules && (
+            <Card>
+              <CardHeader title="이번 주 할 일" sub={`실제 프로젝트 · ${week.length}건`} />
+              {week.length ? (
+                <ul className="divide-y divide-line">
+                  {week.map((t) => (
+                    <TaskRow key={t.id} t={t} today={today} />
+                  ))}
+                </ul>
+              ) : (
+                <Empty>7일 안 할 일이 없습니다</Empty>
+              )}
+            </Card>
+          )}
           <Card>
             <CardHeader title="결재 대기" sub={`${myQueue.length}건`} />
             {myQueue.length ? (
@@ -212,8 +243,12 @@ export default function Dashboard() {
                 <li key={e.id} className="grid grid-cols-[4.5rem_1fr] gap-3 border-l border-line py-2 pl-3">
                   <span className="text-xs text-mute tabular-nums">
                     {fmtDay(e.date)}
-                    <br />
-                    {fmtTime(e.date)}
+                    {!e.allDay && (
+                      <>
+                        <br />
+                        {fmtTime(e.date)}
+                      </>
+                    )}
                   </span>
                   <span className="flex flex-col gap-1">
                     <span className="text-sm">

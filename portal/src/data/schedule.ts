@@ -7,6 +7,8 @@ export interface Event {
   title: string;
   project?: string;
   kind: "meeting" | "deadline" | "site";
+  /** 시각 없이 날짜만 정한 일정 */
+  allDay?: boolean;
 }
 
 export const EVENTS: Event[] = [

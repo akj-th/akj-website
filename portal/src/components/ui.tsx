@@ -89,7 +89,7 @@ export function AvatarStack({ ids, size = 24 }: { ids: string[]; size?: number }
     <span className="flex -space-x-1.5">
       {ids.map((id) => (
         <span key={id} className="rounded-full ring-2 ring-paper">
-          <Avatar id={id} size={size} />
+          <Avatar id={id} name={id} size={size} />
         </span>
       ))}
     </span>

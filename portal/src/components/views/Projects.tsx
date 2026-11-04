@@ -6,13 +6,16 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DEMO_TODAY } from "@/data/demo";
 import { person } from "@/data/people";
-import { PROJECTS, TYPE_LABEL, typeOf, type ProjectStatus } from "@/data/projects";
-import { fmtDate, wonShort } from "@/lib/format";
+import { PROJECTS, TYPE_LABEL, typeOf, type Project, type ProjectStatus } from "@/data/projects";
+import { fmtDate, todayISO, wonShort } from "@/lib/format";
+import { usePrivateProjects } from "@/lib/private";
 import { Dday, StageBar, StatusBadge } from "@/lib/project-ui";
 import { inputCls } from "@/components/overlay";
 import { Avatar, AvatarStack, Badge, Card, Empty, PageHeader } from "@/components/ui";
 
 const STATUSES: ("전체" | ProjectStatus)[] = ["전체", "진행", "대기", "보류", "완료"];
+
+const todayOf = (p: Project) => (p.real ? todayISO() : DEMO_TODAY);
 
 export default function Projects() {
   const [q, setQ] = useState("");
@@ -20,22 +23,24 @@ export default function Projects() {
   const [type, setType] = useState("all");
   const [mode, setMode] = useState<"table" | "cards">("table");
   const router = useRouter();
+  const priv = usePrivateProjects();
+  const all = useMemo(() => [...priv, ...PROJECTS], [priv]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return PROJECTS.filter(
+    return all.filter(
       (p) =>
         (status === "전체" || p.status === status) &&
         (type === "all" || p.code[0] === type) &&
-        (!s || [p.code, p.name, p.client, person(p.pm)?.name].some((x) => x?.toLowerCase().includes(s))),
+        (!s || [p.code, p.name, p.client, person(p.pm)?.name ?? p.pm].some((x) => x?.toLowerCase().includes(s))),
     );
-  }, [q, status, type]);
+  }, [all, q, status, type]);
 
-  const count = (st: (typeof STATUSES)[number]) => (st === "전체" ? PROJECTS.length : PROJECTS.filter((p) => p.status === st).length);
+  const count = (st: (typeof STATUSES)[number]) => (st === "전체" ? all.length : all.filter((p) => p.status === st).length);
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="프로젝트" sub="코드 체계: [유형][연도][순번] · 데모 프로젝트" />
+      <PageHeader title="프로젝트" sub={`코드 체계: [유형][연도][순번] · 실제 ${priv.length}건(접속 코드로 잠금) + 데모 ${PROJECTS.length}건`} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-64">
@@ -101,7 +106,9 @@ export default function Projects() {
                     </Link>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium">{p.name}</div>
+                    <div className="flex items-center gap-1.5 font-medium">
+                      {p.name} {p.real && <Badge tone="dark">실제</Badge>}
+                    </div>
                     <div className="text-xs text-mute">{p.client}</div>
                   </td>
                   <td className="px-4 py-3 text-mute">{typeOf(p.code)}</td>
@@ -113,13 +120,13 @@ export default function Projects() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-2">
-                      <Avatar id={p.pm} size={24} />
+                      <Avatar id={p.pm} name={p.pm} size={24} />
                       {p.team.length > 0 && <AvatarStack ids={p.team} size={20} />}
                     </span>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                     <div className="text-xs">{fmtDate(p.due)}</div>
-                    {p.status !== "완료" && <Dday date={p.due} today={DEMO_TODAY} />}
+                    {p.status !== "완료" && <Dday date={p.due} today={todayOf(p)} />}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{p.fee ? wonShort(p.fee) : <span className="text-stone">—</span>}</td>
                   <td className="px-4 py-3">
@@ -137,6 +144,7 @@ export default function Projects() {
               <div className="flex items-start justify-between gap-2">
                 <span className="text-2xl font-semibold tracking-tight tabular-nums">{p.code}</span>
                 <span className="flex gap-1">
+                  {p.real && <Badge tone="dark">실제</Badge>}
                   <Badge>{typeOf(p.code)}</Badge>
                   <StatusBadge status={p.status} />
                 </span>
@@ -150,13 +158,13 @@ export default function Projects() {
                   <span>
                     {p.stage} <span className="text-mute">{p.progress}%</span>
                   </span>
-                  {p.status !== "완료" && <Dday date={p.due} today={DEMO_TODAY} />}
+                  {p.status !== "완료" && <Dday date={p.due} today={todayOf(p)} />}
                 </div>
                 <StageBar p={p} />
               </div>
               <div className="mt-auto flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <Avatar id={p.pm} size={24} />
+                  <Avatar id={p.pm} name={p.pm} size={24} />
                   <AvatarStack ids={p.team} size={20} />
                 </span>
                 <span className="max-w-[65%] truncate text-xs text-mute" title={p.note}>

@@ -40,6 +40,8 @@ export interface Project {
   area?: number;
   note: string;
   models: ModelFile[];
+  /** 실제 프로젝트(접속 코드로 잠근 데이터). pm·team 은 사람 id 대신 이름이고, D-day 는 실제 오늘 기준 */
+  real?: boolean;
 }
 
 const SAMPLE = "/samples/demo-massing.3dm";

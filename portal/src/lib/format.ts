@@ -41,6 +41,12 @@ export function wonShort(n: number) {
   return won(n);
 }
 
+/** 실제 오늘 YYYY-MM-DD (이 컴퓨터 시각) — 데모 기준일(DEMO_TODAY)과 별개 */
+export function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** 두 날짜 사이 일수 (b - a) */
 export function daysBetween(a: string, b: string) {
   return Math.round((parse(b).getTime() - parse(a).getTime()) / 86_400_000);

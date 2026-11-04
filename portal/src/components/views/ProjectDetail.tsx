@@ -11,12 +11,14 @@ import { MINUTES } from "@/data/minutes";
 import { person } from "@/data/people";
 import { fileTree, typeOf, type FileNode, type Project } from "@/data/projects";
 import { EVENTS } from "@/data/schedule";
-import { fmtDate, fmtDay, fmtWhen, won, wonShort } from "@/lib/format";
+import { fmtDate, fmtDay, fmtTime, fmtWhen, todayISO, won, wonShort } from "@/lib/format";
+import { isTaskDone, usePrivate, usePrivateEvents, useTaskDone } from "@/lib/private";
 import { Dday, StageBar, StatusBadge } from "@/lib/project-ui";
 import { useDemo, useToast } from "@/lib/store";
 import { Avatar, Badge, Button, Card, CardHeader, Empty, PageHeader, Progress } from "@/components/ui";
+import ProjectSchedule, { TaskRow } from "./ProjectSchedule";
 
-type Tab = "overview" | "files" | "mail" | "minutes" | "docs";
+type Tab = "overview" | "schedule" | "files" | "mail" | "minutes" | "docs";
 
 const KIND_ICON = { folder: Folder, pdf: FileText, doc: FileText, xls: FileText, dwg: File, "3dm": Box, img: FileImage } as const;
 
@@ -142,17 +144,30 @@ export default function ProjectDetail({ p }: { p: Project }) {
   const done = useDemo((s) => s.actionsDone);
   const mails = MAILS.filter((m) => m.project === p.code);
   const minutes = MINUTES.filter((m) => m.project === p.code);
-  const events = EVENTS.filter((e) => e.project === p.code && e.date.slice(0, 10) >= DEMO_TODAY);
+  // 실제 프로젝트는 실제 오늘 기준, 데모는 데모 기준일
+  const today = p.real ? todayISO() : DEMO_TODAY;
+  const privEvents = usePrivateEvents();
+  const schedule = usePrivate((s) => s.data?.schedules[p.code]);
+  const taskDone = useTaskDone((s) => s.done);
+  const projectEvents = [...EVENTS, ...privEvents].filter((e) => e.project === p.code);
+  const events = projectEvents.filter((e) => e.date.slice(0, 10) >= today);
   const openActions = minutes.flatMap((m) => m.actions).filter((a) => !done[a.id]);
+  const openTasks = (schedule?.tasks ?? []).filter((t) => !isTaskDone(t, taskDone)).sort((a, b) => a.due.localeCompare(b.due));
   const toast = useToast((s) => s.push);
 
-  const TABS: [Tab, string, number?][] = [
-    ["overview", "개요"],
-    ["files", "파일"],
-    ["mail", "메일", mails.length],
-    ["minutes", "회의록", minutes.length],
-    ["docs", "결재·계약", approvals.length + contracts.length],
-  ];
+  // 실제 프로젝트는 아직 파일·메일·결재가 연결되지 않아 개요·일정만 연다
+  const TABS: [Tab, string, number?][] = p.real
+    ? [
+        ["overview", "개요"],
+        ["schedule", "일정", openTasks.length],
+      ]
+    : [
+        ["overview", "개요"],
+        ["files", "파일"],
+        ["mail", "메일", mails.length],
+        ["minutes", "회의록", minutes.length],
+        ["docs", "결재·계약", approvals.length + contracts.length],
+      ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -215,11 +230,37 @@ export default function ProjectDetail({ p }: { p: Project }) {
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
           <div className="flex flex-col gap-5 xl:col-span-2">
             <Card>
-              <CardHeader title="진행 단계" sub={`${p.stage} ${p.progress}%`} action={p.status !== "완료" && <Dday date={p.due} today={DEMO_TODAY} />} />
+              <CardHeader
+                title="진행 단계"
+                sub={`${p.stage} ${p.progress}%${schedule ? " · 할 일 완료 기준" : ""}`}
+                action={p.status !== "완료" && <Dday date={p.due} today={today} />}
+              />
               <div className="px-4 py-4">
                 <StageBar p={p} labels />
               </div>
             </Card>
+            {schedule ? (
+              <Card>
+                <CardHeader
+                  title="남은 할 일"
+                  sub={`${openTasks.length}건 · 마감 순`}
+                  action={
+                    <button type="button" onClick={() => setTab("schedule")} className="text-xs text-mute hover:text-ink">
+                      일정 전체
+                    </button>
+                  }
+                />
+                {openTasks.length ? (
+                  <ul className="divide-y divide-line">
+                    {openTasks.slice(0, 6).map((t) => (
+                      <TaskRow key={t.id} t={t} today={today} />
+                    ))}
+                  </ul>
+                ) : (
+                  <Empty>남은 할 일이 없습니다</Empty>
+                )}
+              </Card>
+            ) : (
             <Card>
               <CardHeader title="남은 할 일" sub={`${openActions.length}건`} />
               {openActions.length ? (
@@ -237,15 +278,23 @@ export default function ProjectDetail({ p }: { p: Project }) {
                 <Empty>남은 할 일이 없습니다</Empty>
               )}
             </Card>
+            )}
             <Card>
               <CardHeader title="다가오는 일정" />
               {events.length ? (
                 <ul className="divide-y divide-line">
-                  {events.map((e) => (
+                  {events.slice(0, 8).map((e) => (
                     <li key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                      <span className="w-24 text-xs text-mute tabular-nums">{fmtDay(e.date)}</span>
+                      <span className="w-24 shrink-0 text-xs text-mute tabular-nums">
+                        {fmtDay(e.date)}
+                        {!e.allDay && e.date.length > 10 && ` ${fmtTime(e.date)}`}
+                      </span>
                       {e.kind === "deadline" && <Badge tone="bad">마감</Badge>}
+                      {e.kind === "site" && <Badge tone="info">현장</Badge>}
                       <span>{e.title}</span>
+                      <span className="ml-auto">
+                        <Dday date={e.date} today={today} />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -272,15 +321,15 @@ export default function ProjectDetail({ p }: { p: Project }) {
                 <dd className="tabular-nums">
                   {fmtDate(p.start)} – {fmtDate(p.due)}
                 </dd>
-                <dt className="text-mute">PM</dt>
+                <dt className="text-mute">{p.real ? "리드" : "PM"}</dt>
                 <dd className="flex items-center gap-2">
-                  <Avatar id={p.pm} size={22} /> {person(p.pm)?.name}
+                  <Avatar id={p.pm} name={p.pm} size={22} /> {person(p.pm)?.name ?? p.pm}
                 </dd>
                 <dt className="text-mute">팀</dt>
                 <dd className="flex flex-wrap gap-2">
                   {p.team.map((id) => (
                     <span key={id} className="flex items-center gap-1.5">
-                      <Avatar id={id} size={22} /> {person(id)?.name}
+                      <Avatar id={id} name={id} size={22} /> {person(id)?.name ?? id}
                     </span>
                   ))}
                 </dd>
@@ -306,6 +355,8 @@ export default function ProjectDetail({ p }: { p: Project }) {
           </div>
         </div>
       )}
+
+      {tab === "schedule" && schedule && <ProjectSchedule s={schedule} events={projectEvents} today={today} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-2">
