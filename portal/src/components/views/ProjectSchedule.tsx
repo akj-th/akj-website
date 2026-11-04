@@ -116,6 +116,25 @@ function Gantt({ s, events, today }: { s: Schedule; events: Event[]; today: stri
           );
         })}
 
+        {s.away?.map((a, i) => (
+          <Fragment key={`away-${i}`}>
+            <div className="border-b border-line px-4 py-1.5">
+              {i === 0 && <div className="text-[11px] text-stone">다른 일정</div>}
+              <div className="text-mute">{a.who}</div>
+            </div>
+            <div className="grid border-b border-line" style={cols}>
+              {backdrop}
+              <span
+                style={{ gridColumn: `${at(a.start)} / ${at(a.end) + 1}`, gridRow: 1 }}
+                title={`${a.who} ${a.why} ${fmtDay(a.start)}${a.end !== a.start ? ` – ${fmtDay(a.end)}` : ""}`}
+                className="z-10 mx-0.5 my-1.5 flex items-center overflow-hidden border border-dashed border-stone bg-paper px-1.5 text-[11px] whitespace-nowrap text-mute"
+              >
+                {a.why}
+              </span>
+            </div>
+          </Fragment>
+        ))}
+
         <div className="px-4 py-2 text-mute">회의·마감</div>
         <div className="grid" style={cols}>
           {backdrop}
@@ -199,6 +218,14 @@ export default function ProjectSchedule({ s, events, today }: { s: Schedule; eve
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{m.name}</span>
                     <span className="block text-xs text-mute">{m.role}</span>
+                    {s.away
+                      ?.filter((a) => a.who === m.name)
+                      .map((a) => (
+                        <span key={`${a.start}-${a.why}`} className="mt-1 block text-xs text-stone tabular-nums">
+                          {fmtDay(a.start)}
+                          {a.end !== a.start && ` – ${fmtDay(a.end)}`} {a.why}
+                        </span>
+                      ))}
                   </span>
                 </li>
               ))}

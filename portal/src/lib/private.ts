@@ -28,9 +28,18 @@ export interface Task {
   note?: string;
 }
 
+/** 팀원이 이 프로젝트를 못 보는 날 — 연차, 다른 프로젝트 미팅·자료 */
+export interface Away {
+  who: string;
+  start: string;
+  end: string;
+  why: string;
+}
+
 export interface Schedule {
   updated: string;
   team: { name: string; role: string }[];
+  away?: Away[];
   phases: Phase[];
   tasks: Task[];
 }
