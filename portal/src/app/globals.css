@@ -37,6 +37,146 @@ body {
   outline-offset: 2px;
 }
 
+/* 프로젝트 문서(옵시디언 마크다운) 읽기 — ProjectDocs */
+.md {
+  font-size: 14px;
+  line-height: 1.75;
+  max-width: 54rem;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 1rem;
+}
+.md h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-line);
+  scroll-margin-top: 5rem;
+}
+.md h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+  scroll-margin-top: 5rem;
+}
+.md h4,
+.md h5 {
+  font-weight: 600;
+  margin: 1.25rem 0 0.4rem;
+}
+.md p {
+  margin: 0.6rem 0;
+}
+.md ul,
+.md ol {
+  padding-left: 1.4rem;
+  margin: 0.5rem 0;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li {
+  margin: 0.2rem 0;
+}
+.md li > ul,
+.md li > ol {
+  margin: 0.15rem 0;
+}
+.md li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.25rem;
+}
+.md input[type="checkbox"] {
+  margin-right: 0.45rem;
+  accent-color: var(--color-ink);
+  vertical-align: -1px;
+}
+.md table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.md th,
+.md td {
+  border: 1px solid var(--color-line);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: var(--color-surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.md blockquote {
+  border-left: 3px solid var(--color-ink);
+  background: var(--color-surface);
+  padding: 0.4rem 0.9rem;
+  margin: 0.75rem 0;
+}
+.md blockquote > p {
+  margin: 0.3rem 0;
+}
+.md code {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  padding: 0.05rem 0.3rem;
+  font-size: 0.88em;
+}
+.md pre {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  padding: 0.75rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+.md pre code {
+  border: 0;
+  padding: 0;
+}
+.md mark {
+  background: #fff1a8;
+  padding: 0 0.15rem;
+}
+.md a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md a.wikilink {
+  color: var(--color-info);
+}
+.md .wikilink-missing {
+  color: var(--color-mute);
+  border-bottom: 1px dotted var(--color-stone);
+}
+.md .md-missing {
+  color: var(--color-stone);
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  margin: 1.5rem 0;
+}
+.md strong {
+  font-weight: 600;
+}
+.md del {
+  color: var(--color-stone);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

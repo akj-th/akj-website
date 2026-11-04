@@ -9,6 +9,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { Project } from "@/data/projects";
 import type { Event } from "@/data/schedule";
 import sealed from "@/data/sealed.json";
+import { withBase } from "@/lib/base";
 
 export interface Phase {
   id: string;
@@ -44,13 +45,50 @@ export interface Schedule {
   tasks: Task[];
 }
 
+/** 프로젝트 문서 — 내용은 public/sealed/<file> 에 문서 키로 잠겨 있고 열 때 받아서 푼다 */
+export interface DocMeta {
+  id: string;
+  file: string;
+  title: string;
+  /** 프로젝트·요강·지침·현장·조사·사례·설계·회의·기타 — 위치와 tags 로 정해진다 (scripts/seal.mjs) */
+  group: string;
+  kind: "md" | "pdf" | "img" | "file";
+  /** "위키/…" 또는 "프로젝트 폴더/…" */
+  path: string;
+  /** 파일명(확장자 뺀 것) — [[위키 링크]] 를 찾을 때 쓴다 */
+  alias: string;
+  updated: string;
+  size: number;
+}
+
 export interface PrivateData {
   projects: Project[];
   events: Event[];
   schedules: Record<string, Schedule>;
+  docs?: Record<string, DocMeta[]>;
+  docsKey?: string;
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+const docCache = new Map<string, Promise<Uint8Array>>();
+
+/** 문서 하나를 받아서 푼다 — 한 번 연 문서는 이 탭에서 다시 받지 않는다 */
+export function loadDoc(meta: DocMeta, docsKey: string): Promise<Uint8Array> {
+  let p = docCache.get(meta.file);
+  if (!p) {
+    p = (async () => {
+      const key = await crypto.subtle.importKey("raw", b64(docsKey), "AES-GCM", false, ["decrypt"]);
+      const res = await fetch(withBase(`/sealed/${meta.file}`));
+      if (!res.ok) throw new Error(`문서를 받지 못했습니다 (${res.status})`);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.subarray(0, 12) }, key, buf.subarray(12)));
+    })();
+    p.catch(() => docCache.delete(meta.file));
+    docCache.set(meta.file, p);
+  }
+  return p;
+}
 
 /** scripts/seal.mjs 와 같은 규칙 — 대소문자·공백·하이픈 무시 */
 const normalize = (s: string) => s.trim().toUpperCase().replace(/[\s-]/g, "");

@@ -8,7 +8,8 @@ Next.js 16은 예전 버전과 다르다 (`params`는 Promise, `middleware` → 
 
 ## 절대 규칙
 - 저장소가 공개 상태다. `src/data/` 에는 지어낸 데이터만 — 실제 직원·건축주·금액·연락처·메일·도면을 넣지 않는다
-- 예외는 실제 프로젝트 일정·할 일뿐이고 **암호문으로만** 올린다: 평문은 `private/data.json`(git 제외), `npm run seal` 로 잠근 `src/data/sealed.json` 만 커밋. 접속 코드 `private/access-code.txt` 는 저장소·번들·커밋 메시지 어디에도 넣지 않는다. 그래도 연락처·금액·주민번호·계좌는 평문 쪽에도 넣지 않는다
+- 예외는 실제 프로젝트 일정·할 일·문서뿐이고 **암호문으로만** 올린다: 평문은 `private/`(git 제외 — `data.json` 일정, `docs.config.json` 문서 위치), `npm run seal` 로 잠근 `src/data/sealed.json`·`public/sealed/*.bin` 만 커밋. 접속 코드 `private/access-code.txt`·문서 키 `private/docs-key.txt` 는 저장소·번들·커밋 메시지 어디에도 넣지 않는다. 주민번호·계좌는 문서 쪽에도 넣지 않는다
+- 문서 분류는 `scripts/seal.mjs` 의 `TAG_RULES`(위키 tags)·`LOCAL_RULES`(로컬 폴더) 한 곳에서만 고친다 — 위키 작성 규칙 6절과 같이 맞춘다
 - 데모 프로젝트 코드는 순번 11~19 (실제 코드와 겹치지 않게)
 - 모듈 목록·상태는 `src/lib/modules.ts` 한 곳에서만 고친다
 - API 키는 서버 코드에만. 클라이언트 번들과 저장소에 넣지 않는다

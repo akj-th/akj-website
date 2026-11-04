@@ -16,9 +16,10 @@ import { isTaskDone, usePrivate, usePrivateEvents, useTaskDone } from "@/lib/pri
 import { Dday, StageBar, StatusBadge } from "@/lib/project-ui";
 import { useDemo, useToast } from "@/lib/store";
 import { Avatar, Badge, Button, Card, CardHeader, Empty, PageHeader, Progress } from "@/components/ui";
+import ProjectDocs from "./ProjectDocs";
 import ProjectSchedule, { TaskRow } from "./ProjectSchedule";
 
-type Tab = "overview" | "schedule" | "files" | "mail" | "minutes" | "docs";
+type Tab = "overview" | "schedule" | "library" | "files" | "mail" | "minutes" | "docs";
 
 const KIND_ICON = { folder: Folder, pdf: FileText, doc: FileText, xls: FileText, dwg: File, "3dm": Box, img: FileImage } as const;
 
@@ -148,6 +149,8 @@ export default function ProjectDetail({ p }: { p: Project }) {
   const today = p.real ? todayISO() : DEMO_TODAY;
   const privEvents = usePrivateEvents();
   const schedule = usePrivate((s) => s.data?.schedules[p.code]);
+  const library = usePrivate((s) => s.data?.docs?.[p.code]);
+  const docsKey = usePrivate((s) => s.data?.docsKey);
   const taskDone = useTaskDone((s) => s.done);
   const projectEvents = [...EVENTS, ...privEvents].filter((e) => e.project === p.code);
   const events = projectEvents.filter((e) => e.date.slice(0, 10) >= today);
@@ -155,11 +158,12 @@ export default function ProjectDetail({ p }: { p: Project }) {
   const openTasks = (schedule?.tasks ?? []).filter((t) => !isTaskDone(t, taskDone)).sort((a, b) => a.due.localeCompare(b.due));
   const toast = useToast((s) => s.push);
 
-  // 실제 프로젝트는 아직 파일·메일·결재가 연결되지 않아 개요·일정만 연다
+  // 실제 프로젝트는 아직 파일·메일·결재가 연결되지 않아 개요·일정·문서만 연다
   const TABS: [Tab, string, number?][] = p.real
     ? [
         ["overview", "개요"],
         ["schedule", "일정", openTasks.length],
+        ...(library?.length ? [["library", "문서", library.length] as [Tab, string, number]] : []),
       ]
     : [
         ["overview", "개요"],
@@ -357,6 +361,8 @@ export default function ProjectDetail({ p }: { p: Project }) {
       )}
 
       {tab === "schedule" && schedule && <ProjectSchedule s={schedule} events={projectEvents} today={today} />}
+
+      {tab === "library" && library && docsKey && <ProjectDocs docs={library} docsKey={docsKey} />}
 
       {tab === "files" && (
         <div className="flex flex-col gap-2">
