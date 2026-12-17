@@ -11,11 +11,12 @@ import { inputCls } from "@/components/overlay";
 import { Badge, Card, Empty } from "@/components/ui";
 
 const GROUPS = ["프로젝트", "요강·지침", "대지·현장", "사람·맥락", "심사위원", "사례", "설계", "회의", "기타"];
-const KIND_LABEL: Record<DocMeta["kind"], string> = { md: "문서", pdf: "PDF", img: "이미지", file: "파일" };
-const KIND_ICON = { md: FileText, pdf: FileText, img: FileImage, file: FileIcon } as const;
+const KIND_LABEL: Record<DocMeta["kind"], string> = { md: "문서", pdf: "PDF", html: "HTML", img: "이미지", file: "파일" };
+const KIND_ICON = { md: FileText, pdf: FileText, html: FileText, img: FileImage, file: FileIcon } as const;
 const MIME: Record<string, string> = {
   md: "text/markdown;charset=utf-8",
   pdf: "application/pdf",
+  html: "text/html;charset=utf-8",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -296,6 +297,9 @@ export default function ProjectDocs({ docs, docsKey, selected, onSelect }: { doc
                   </>
                 ) : doc.kind === "pdf" ? (
                   <iframe src={loaded.url} title={doc.title} className="h-[calc(100vh-14rem)] min-h-[600px] w-full border border-line" />
+                ) : doc.kind === "html" ? (
+                  // 사내 HTML 스터디 — 스크립트는 돌리되 포털(같은 출처)에는 손대지 못하게 막는다
+                  <iframe src={loaded.url} title={doc.title} sandbox="allow-scripts" className="h-[calc(100vh-14rem)] min-h-[600px] w-full border border-line bg-white" />
                 ) : doc.kind === "img" ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={loaded.url} alt={doc.title} className="mx-auto max-w-full border border-line" />

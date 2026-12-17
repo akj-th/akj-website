@@ -71,9 +71,14 @@ const LOCAL_RULES = [
   [/^01 DATA\/04 PAMPHLET\/.+\.(md|pdf)$/i, "대지·현장", "원자료"],
   [/^01 DATA\/05 RFP TEXT\/.+\.md$/i, "요강·지침", "원자료"],
   [/^02 DESIGN\/.+\.md$/i, "설계", "스터디"],
+  [/^02 DESIGN\/04 STUDY\/[^/]+\.(pdf|html)$/i, "설계", "스터디"], // 스터디 PDF·HTML (pptx 는 못 보니 PDF 로 낸 것만)
+  [/^02 DESIGN\/01 CAD\/PDF\/[^/]+\.pdf$/i, "설계", "원자료"], // CAD 출력 확인 PDF
+  [/^02 DESIGN\/02 3D\/[^/]+\.png$/i, "설계", "원자료"], // 3D 미리보기
 ];
-const KIND = { md: "md", pdf: "pdf", png: "img", jpg: "img", jpeg: "img", docx: "file", xlsx: "file", hwp: "file" };
+const KIND = { md: "md", pdf: "pdf", html: "html", png: "img", jpg: "img", jpeg: "img", docx: "file", xlsx: "file", hwp: "file" };
 const MAX = 15 * 1024 * 1024;
+// MAX 를 넘는 PDF 는 이미지를 줄인 보기용 사본(같은 파일명)을 private/web/ 에 두면 그걸 올린다 (git 제외)
+const webCopy = (abs) => path.join(dir, "web", path.basename(abs));
 
 function walk(root, rel = "") {
   const res = [];
@@ -122,6 +127,7 @@ function collect(cfg) {
   const items = [];
   const ov = cfg.overrides ?? {};
   const add = (abs, where, rel, group, tier, key = rel) => {
+    if (fs.statSync(abs).size > MAX && fs.existsSync(webCopy(abs))) abs = webCopy(abs);
     const stat = fs.statSync(abs);
     const ext = path.extname(abs).slice(1).toLowerCase();
     if (!KIND[ext] || stat.size > MAX) return;

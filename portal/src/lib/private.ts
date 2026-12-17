@@ -59,7 +59,7 @@ export interface DocMeta {
   /** 위키 frontmatter status — 초안·진행·확정 */
   status?: string;
   order?: number;
-  kind: "md" | "pdf" | "img" | "file";
+  kind: "md" | "pdf" | "html" | "img" | "file";
   /** "위키/…" 또는 "프로젝트 폴더/…" */
   path: string;
   /** 파일명(확장자 뺀 것) — [[위키 링크]] 를 찾을 때 쓴다 */
