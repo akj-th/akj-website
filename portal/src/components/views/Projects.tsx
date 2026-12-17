@@ -40,7 +40,7 @@ export default function Projects() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="프로젝트" sub={`코드 체계: [유형][연도][순번] · 실제 ${priv.length}건(접속 코드로 잠금) + 데모 ${PROJECTS.length}건`} />
+      <PageHeader title="프로젝트" sub={`코드 체계: [유형][연도][순번] · 실제 ${priv.length}건(접속 코드로 잠금)`} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-64">

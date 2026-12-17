@@ -3,6 +3,8 @@
 // 포털 공통 UI 부품 — 상태 없는 것만. 서랍·모달·알림은 overlay.tsx
 import Link from "next/link";
 import { person } from "@/data/people";
+import { project } from "@/data/projects";
+import sealed from "@/data/sealed.json";
 
 export type Tone = "neutral" | "ok" | "warn" | "bad" | "info" | "dark";
 
@@ -161,6 +163,9 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 export function ProjectChip({ code }: { code: string }) {
+  // 없는 프로젝트(데모 메일·계약 등에 남은 코드)는 링크 없이 코드만
+  if (!project(code) && !sealed.codes.includes(code))
+    return <span className="inline-flex items-center border border-line bg-paper px-1.5 py-0.5 text-[11px] leading-none font-medium tabular-nums text-mute">{code}</span>;
   return (
     <Link
       href={`/projects/${code}`}
