@@ -58,34 +58,64 @@ export function TaskRow({ t, today }: { t: Task; today: string }) {
   );
 }
 
+/** 마우스를 올리면 뜨는 설명 — 막대 글자가 잘려도 전체를 본다. up: 위로, right: 오른쪽 끝에 맞춤 */
+function Tip({ text, up, right }: { text: string; up?: boolean; right?: boolean }) {
+  return (
+    <span
+      role="tooltip"
+      className={`pointer-events-none absolute z-30 hidden w-max max-w-[26rem] bg-ink px-2 py-1.5 text-left text-[11px] leading-snug font-normal whitespace-pre-line text-paper shadow-lg group-hover:block ${
+        up ? "bottom-full mb-1" : "top-full mt-1"
+      } ${right ? "right-0" : "left-0"}`}
+    >
+      {text}
+    </span>
+  );
+}
+
+const span = (a: string, b: string) => `${fmtDay(a)}${b !== a ? ` – ${fmtDay(b)}` : ""}`;
+
 function Gantt({ s, events, today }: { s: Schedule; events: Event[]; today: string }) {
   const done = useTaskDone((x) => x.done);
   const start = s.phases.reduce((m, p) => (p.start < m ? p.start : m), s.phases[0].start);
   const end = s.phases.reduce((m, p) => (p.end > m ? p.end : m), s.phases[0].end);
   const days = dayList(start, end);
   const at = (d: string) => days.indexOf(d.slice(0, 10)) + 1;
+  const late = (d: string) => at(d) > days.length * 0.6;
   const cols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
+  const holiday = (d: string) => s.holidays?.find((h) => h.start <= d && d <= h.end);
+  const people = [...new Set((s.away ?? []).map((a) => a.who))];
 
-  // 주말·오늘 바탕 칸 — 행마다 깐다
+  // 주말·공휴일·오늘 바탕 칸 — 행마다 깐다
   const backdrop = days.map((d, i) => (
     <span
       key={d}
       style={{ gridColumn: i + 1, gridRow: 1 }}
-      className={`border-l border-line/60 ${d === today ? "bg-ink/10" : dow(d) === 0 || dow(d) === 6 ? "bg-surface" : ""}`}
+      className={`border-l border-line/60 ${d === today ? "bg-ink/10" : holiday(d) ? "bg-bad/10" : dow(d) === 0 || dow(d) === 6 ? "bg-surface" : ""}`}
     />
   ));
+
+  const bar = "group relative z-10 mx-0.5 flex items-center px-1.5 text-[11px] hover:z-30";
 
   return (
     <div className="overflow-x-auto">
       <div className="grid min-w-[860px] grid-cols-[10rem_1fr] text-xs">
         <div className="border-b border-line px-4 py-2 text-mute">단계</div>
         <div className="grid border-b border-line" style={cols}>
-          {days.map((d) => (
-            <span key={d} className={`flex flex-col items-center py-1 tabular-nums ${d === today ? "bg-ink font-semibold text-paper" : dow(d) === 0 ? "text-bad" : dow(d) === 6 ? "text-info" : ""}`}>
-              <span className="text-[10px] opacity-70">{DOW[dow(d)]}</span>
-              {Number(d.slice(8))}
-            </span>
-          ))}
+          {days.map((d) => {
+            const h = holiday(d);
+            return (
+              <span
+                key={d}
+                className={`group relative flex flex-col items-center py-1 tabular-nums ${
+                  d === today ? "bg-ink font-semibold text-paper" : h || dow(d) === 0 ? "text-bad" : dow(d) === 6 ? "text-info" : ""
+                } ${h && d !== today ? "bg-bad/10" : ""}`}
+              >
+                <span className="text-[10px] opacity-70">{DOW[dow(d)]}</span>
+                {Number(d.slice(8))}
+                {h && <Tip text={`${h.name} ${span(h.start, h.end)}`} right={late(d)} />}
+              </span>
+            );
+          })}
         </div>
 
         {s.phases.map((ph) => {
@@ -104,33 +134,36 @@ function Gantt({ s, events, today }: { s: Schedule; events: Event[]; today: stri
                 {backdrop}
                 <span
                   style={{ gridColumn: `${at(ph.start)} / ${at(ph.end) + 1}`, gridRow: 1 }}
-                  title={`${ph.name} ${fmtDay(ph.start)} – ${fmtDay(ph.end)}${ph.note ? ` · ${ph.note}` : ""}`}
-                  className={`z-10 mx-0.5 my-2 flex items-center overflow-hidden px-1.5 text-[11px] whitespace-nowrap ${
-                    state === "now" ? "bg-ink text-paper" : state === "past" ? "bg-stone text-paper" : "border border-ink bg-paper"
-                  }`}
+                  className={`${bar} my-2 ${state === "now" ? "bg-ink text-paper" : state === "past" ? "bg-stone text-paper" : "border border-ink bg-paper"}`}
                 >
-                  {ph.note}
+                  <span className="min-w-0 truncate">{ph.note}</span>
+                  <Tip text={`${ph.name} · ${span(ph.start, ph.end)}${ph.note ? `\n${ph.note}` : ""}`} right={late(ph.start)} />
                 </span>
               </div>
             </Fragment>
           );
         })}
 
-        {s.away?.map((a, i) => (
-          <Fragment key={`away-${i}`}>
+        {people.map((who, i) => (
+          <Fragment key={`away-${who}`}>
             <div className="border-b border-line px-4 py-1.5">
               {i === 0 && <div className="text-[11px] text-stone">다른 일정</div>}
-              <div className="text-mute">{a.who}</div>
+              <div className="text-mute">{who}</div>
             </div>
             <div className="grid border-b border-line" style={cols}>
               {backdrop}
-              <span
-                style={{ gridColumn: `${at(a.start)} / ${at(a.end) + 1}`, gridRow: 1 }}
-                title={`${a.who} ${a.why} ${fmtDay(a.start)}${a.end !== a.start ? ` – ${fmtDay(a.end)}` : ""}`}
-                className="z-10 mx-0.5 my-1.5 flex items-center overflow-hidden border border-dashed border-stone bg-paper px-1.5 text-[11px] whitespace-nowrap text-mute"
-              >
-                {a.why}
-              </span>
+              {s.away!
+                .filter((a) => a.who === who && a.end >= start && a.start <= end)
+                .map((a) => (
+                  <span
+                    key={`${a.start}-${a.why}`}
+                    style={{ gridColumn: `${at(a.start < start ? start : a.start)} / ${at(a.end > end ? end : a.end) + 1}`, gridRow: 1 }}
+                    className={`${bar} my-1.5 border border-dashed border-stone bg-paper text-mute`}
+                  >
+                    <span className="min-w-0 truncate">{a.why}</span>
+                    <Tip text={`${who} ${a.why}\n${span(a.start, a.end)}`} up right={late(a.start)} />
+                  </span>
+                ))}
             </div>
           </Fragment>
         ))}
@@ -142,10 +175,11 @@ function Gantt({ s, events, today }: { s: Schedule; events: Event[]; today: stri
             const list = events.filter((e) => e.date.slice(0, 10) === d);
             if (!list.length) return null;
             return (
-              <span key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className="z-10 flex flex-col items-center justify-center gap-1 py-2" title={list.map((e) => e.title).join("\n")}>
+              <span key={d} style={{ gridColumn: i + 1, gridRow: 1 }} className="group relative z-10 flex flex-col items-center justify-center gap-1 py-2 hover:z-30">
                 {list.map((e) => (
                   <span key={e.id} className={`h-2.5 w-2.5 rotate-45 ${KIND[e.kind].mark}`} />
                 ))}
+                <Tip text={`${fmtDay(d)}\n${list.map((e) => `${e.allDay ? "" : `${fmtTime(e.date)} `}${e.title}`).join("\n")}`} up right={late(d)} />
               </span>
             );
           })}

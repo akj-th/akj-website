@@ -37,10 +37,18 @@ export interface Away {
   why: string;
 }
 
+/** 공휴일 — 사람 줄이 아니라 간트 날짜 칸에 표시 */
+export interface Holiday {
+  start: string;
+  end: string;
+  name: string;
+}
+
 export interface Schedule {
   updated: string;
   team: { name: string; role: string }[];
   away?: Away[];
+  holidays?: Holiday[];
   phases: Phase[];
   tasks: Task[];
 }
